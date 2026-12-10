@@ -9,7 +9,8 @@ public sealed record VolumePath(string? VolumeName, string RelativePath)
 
     private const char Separator = '\\';
 
-    private const StringSplitOptions Options = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+    // Names are not trimmed: a file name with leading or trailing spaces must not be resolved to another entry.
+    private const StringSplitOptions Options = StringSplitOptions.RemoveEmptyEntries;
 
     public static bool IsVolumePath(string path)
     {

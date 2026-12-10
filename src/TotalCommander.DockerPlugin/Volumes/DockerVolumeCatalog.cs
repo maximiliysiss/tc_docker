@@ -8,40 +8,25 @@ namespace TotalCommander.DockerPlugin.Volumes;
 
 public sealed class DockerVolumeCatalog : IVolumeCatalog
 {
-    private const StringSplitOptions Options = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
-
     private readonly Console _console = new("docker");
 
     private readonly ILogger _logger = new TraceLogger("volumes.log");
 
     public IEnumerable<VolumeLocation> List()
     {
-        string[] listCommands =
+        // One call: names and mountpoints together. Passing names back to `inspect` would hit the
+        // command-line length limit with many volumes and would race with volumes removed in between.
+        string[] commands =
         [
             "volume",
             "ls",
             "--format",
-            "{{.Name}}"
-        ];
-
-        var names = _console.Execute(listCommands);
-        if (string.IsNullOrWhiteSpace(names))
-            return [];
-
-        var volumeNames = names.Split('\n', Options);
-
-        string[] inspectCommands =
-        [
-            "volume",
-            "inspect",
-            .. volumeNames,
-            "--format",
             "{{.Name}}|{{.Mountpoint}}"
         ];
 
-        var inspect = _console.Execute(inspectCommands);
+        var output = _console.Execute(commands);
 
-        return DockerVolumeCatalogParser.Parse(inspect, _logger).ToList();
+        return DockerVolumeCatalogParser.Parse(output, _logger).ToList();
     }
 }
 

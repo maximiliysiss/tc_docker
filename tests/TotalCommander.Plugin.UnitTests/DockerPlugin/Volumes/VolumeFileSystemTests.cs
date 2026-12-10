@@ -163,6 +163,25 @@ public class VolumeFileSystemTests : IDisposable
     }
 
     [Fact]
+    public void Rename_ShouldNotDeleteExistingDirectory_WhenOverwriteRequested()
+    {
+        // Arrange
+        var source = Path.Combine(_root, "a");
+        var destination = Path.Combine(_root, "b");
+        Directory.CreateDirectory(source);
+        Directory.CreateDirectory(destination);
+        File.WriteAllText(Path.Combine(destination, "keep.txt"), "precious");
+
+        // Act
+        var result = _fileSystem.Rename(source, destination, overwrite: true);
+
+        // Assert
+        result.Should().Be(CopyResult.Exists);
+        File.ReadAllText(Path.Combine(destination, "keep.txt")).Should().Be("precious");
+        Directory.Exists(source).Should().BeTrue();
+    }
+
+    [Fact]
     public void Rename_ShouldRenameFile()
     {
         // Arrange

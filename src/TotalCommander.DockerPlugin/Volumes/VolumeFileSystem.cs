@@ -133,14 +133,15 @@ public sealed class VolumeFileSystem
             if (!overwrite && (File.Exists(destination) || Directory.Exists(destination)))
                 return CopyResult.Exists;
 
+            // Never delete an existing directory to make room for a rename: its contents would be lost.
+            if (Directory.Exists(destination))
+                return CopyResult.Exists;
+
             if (File.Exists(source))
             {
                 File.Move(source, destination, overwrite);
                 return CopyResult.Success;
             }
-
-            if (overwrite && Directory.Exists(destination))
-                Directory.Delete(destination, recursive: true);
 
             Directory.Move(source, destination);
             return CopyResult.Success;

@@ -40,6 +40,17 @@ public class VolumePathTests
     }
 
     [Fact]
+    public void Parse_ShouldKeepWhitespace_InVolumeName()
+    {
+        // Act
+        var path = VolumePath.Parse(@"\volumes\ notes \a.txt");
+
+        // Assert
+        path.VolumeName.Should().Be(" notes ");
+        path.RelativePath.Should().Be("a.txt");
+    }
+
+    [Fact]
     public void IsVolumePath_ShouldBeTrue_ForVolumesFolderIgnoringCase()
     {
         VolumePath.IsVolumePath(@"\Volumes\app").Should().BeTrue();

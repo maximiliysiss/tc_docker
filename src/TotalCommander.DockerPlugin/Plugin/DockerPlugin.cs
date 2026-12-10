@@ -126,7 +126,7 @@ public sealed class DockerPlugin : IFileSystemPlugin, IFileHub, IDirectoryHub, I
         {
             var absolute = ResolveVolume(path);
             if (absolute is not null && System.IO.File.Exists(absolute))
-                Process.Start(new ProcessStartInfo(absolute) { UseShellExecute = true });
+                OpenFile(absolute);
             return;
         }
 
@@ -205,6 +205,20 @@ public sealed class DockerPlugin : IFileSystemPlugin, IFileHub, IDirectoryHub, I
         }
 
         return _dockerExecutor.Rename(Path.Parse(source), Path.Parse(destination), overwrite);
+    }
+
+    // Files without an association (PG_VERSION, CURRENT, ...) make ShellExecute throw;
+    // an unhandled exception here would take Total Commander down. Fall back to the "Open with" dialog.
+    private static void OpenFile(string absolutePath)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(absolutePath) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Process.Start(new ProcessStartInfo("rundll32.exe", $"shell32.dll,OpenAs_RunDLL \"{absolutePath}\"") { UseShellExecute = false });
+        }
     }
 
     private IEnumerable<Entry> EnumerateVolume(string path)
