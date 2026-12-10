@@ -73,15 +73,13 @@ public sealed class DockerPlugin : IFileSystemPlugin, IFileHub, IDirectoryHub, I
         _dockerExecutor.CreateFile(Path.Parse(path));
     }
 
+    // Deleting inside volumes is disabled. Total Commander deletes folder contents itself before
+    // calling RemoveDir, and it treats a failed transfer as a success, so a delete here can wipe
+    // data that was never copied. Data stays intact; the item simply remains.
     void IFileHub.Delete(string path)
     {
         if (VolumePath.IsVolumePath(path))
-        {
-            var absolute = ResolveMutable(path);
-            if (absolute is not null)
-                _volumes.Delete(absolute);
             return;
-        }
 
         _dockerExecutor.DeleteFile(Path.Parse(path));
     }
@@ -89,12 +87,7 @@ public sealed class DockerPlugin : IFileSystemPlugin, IFileHub, IDirectoryHub, I
     void IDirectoryHub.Delete(string path)
     {
         if (VolumePath.IsVolumePath(path))
-        {
-            var absolute = ResolveMutable(path);
-            if (absolute is not null)
-                _volumes.Delete(absolute);
             return;
-        }
 
         _dockerExecutor.DeleteDirectory(Path.Parse(path));
     }
@@ -170,7 +163,13 @@ public sealed class DockerPlugin : IFileSystemPlugin, IFileHub, IDirectoryHub, I
     public CopyResult Move(string source, string destination, bool overwrite, Direction direction)
     {
         if (IsVolumeTransfer(source, destination, direction))
-            return VolumeTransfer(source, destination, direction, (s, d) => _volumes.Move(s, d, overwrite));
+        {
+            // Moving out of a volume only copies: the volume source is never removed (see Delete).
+            // Moving into a volume removes the local source only after a successful copy.
+            return VolumePath.IsVolumePath(source)
+                ? VolumeTransfer(source, destination, direction, (s, d) => _volumes.Copy(s, d, overwrite))
+                : VolumeTransfer(source, destination, direction, (s, d) => _volumes.Move(s, d, overwrite));
+        }
 
         var sourcePath = direction switch
         {

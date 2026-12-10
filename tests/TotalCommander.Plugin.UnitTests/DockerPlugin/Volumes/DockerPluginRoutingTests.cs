@@ -96,6 +96,59 @@ public class DockerPluginRoutingTests : IDisposable
     }
 
     [Fact]
+    public void IFileHub_Delete_ShouldNotRemoveVolumeFile()
+    {
+        // Arrange
+        var file = Path.Combine(_volumeData, "data.txt");
+        File.WriteAllText(file, "precious");
+
+        // Act
+        ((IFileHub)_plugin).Delete(@"\volumes\app\data.txt");
+
+        // Assert
+        File.ReadAllText(file).Should().Be("precious");
+    }
+
+    [Fact]
+    public void IDirectoryHub_Delete_ShouldNotRemoveVolumeDirectoryContent()
+    {
+        // Arrange
+        var dir = Path.Combine(_volumeData, "dir");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "data.txt"), "precious");
+
+        // Act
+        ((IDirectoryHub)_plugin).Delete(@"\volumes\app\dir");
+
+        // Assert
+        File.ReadAllText(Path.Combine(dir, "data.txt")).Should().Be("precious");
+    }
+
+    [Fact]
+    public void Move_FromVolume_ShouldCopyAndKeepSource()
+    {
+        // Arrange
+        var source = Path.Combine(_volumeData, "m.txt");
+        File.WriteAllText(source, "moved-payload");
+        var local = Path.Combine(Path.GetTempPath(), "tc-routing-move-" + Guid.NewGuid().ToString("N") + ".txt");
+
+        try
+        {
+            // Act
+            var result = _plugin.Move(@"\volumes\app\m.txt", local, overwrite: true, Direction.Out);
+
+            // Assert
+            result.Should().Be(CopyResult.Success);
+            File.ReadAllText(local).Should().Be("moved-payload");
+            File.Exists(source).Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(local);
+        }
+    }
+
+    [Fact]
     public void Execute_ShouldReturnError_ForVolumePath()
     {
         // Act
